@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>IntelliMine — Coal India AI Analyst</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+  <!-- ═══════════════ WELCOME SPLASH ═══════════════ -->
+  <div id="welcome-screen">
+    <div class="welcome-content">
+      <div class="coal-icon">
+        <img src="{{ url_for('static', filename='cil_logo.jpg') }}" alt="CIL Logo">
+      </div>
+      <h1>Coal India Limited</h1>
+      <div class="intellimine-badge">✦ IntelliMine AI ✦</div>
+      <h2>AI Subsidiary Analyst</h2>
+      <p class="welcome-desc">Transforming Annual Reports into Actionable Intelligences</p>
+      <div class="subsidiaries-grid">
+      </div>
+      <div class="loader-bar"><div class="loader-fill"></div></div>
+      <p class="loading-text">Loading knowledge base...</p>
+    </div>
+  </div>
+
+  <!-- ═══════════════ MAIN APP ═══════════════ -->
+  <div id="main-app" class="app hidden">
+
+    <header>
+      <div class="header-left">
+        <div class="header-brand">
+          <span class="brand-intellimine">IntelliMine</span>
+        </div>
+        <h1>Coal India Intelligence Engine</h1>
+      </div>
+      <div class="header-right">
+        <button id="history-btn">Chat History</button>
+        <button id="clear-btn">Clear All</button>
+      </div>
+    </header>
+
+    <div class="layout">
+
+      <!-- ── Year Selector (permanent left panel) ── -->
+      <aside class="year-panel">
+        <h2>Financial Year</h2>
+        <button class="year-btn active" data-year="all">All Years</button>
+        <button class="year-btn" data-year="subsidiaries">Subsidiaries</button>
+        <div class="year-divider">CIL Reports</div>
+        <div id="year-list">
+          <p class="year-loading">Loading...</p>
+        </div>
+      </aside>
+
+      <!-- ── Chat ── -->
+      <main class="chat-area">
+        <div id="chat-window" class="chat-window">
+          <div class="chat-welcome">
+            <h2>Welcome! Ask me anything about Coal India.</h2>
+            <p>Examples:</p>
+            <ul>
+              <li>"What is MCL's total coal production?"</li>
+              <li>"Compare FY 2017-18 and FY 2022-23 annual reports"</li>
+              <li>"How can BCCL overcome its losses?"</li>
+              <li>"Which subsidiary is most profitable?"</li>
+              <li>"What was CIL's total revenue in 2021-22?"</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="composer">
+          <textarea id="question-input"
+            placeholder="Ask anything about Coal India or any subsidiary..."
+            rows="2"></textarea>
+          <button id="send-btn">Send</button>
+        </div>
+      </main>
+
+      <!-- ── History Sidebar (toggleable right) ── -->
+      <aside class="history-panel" id="history-panel">
+        <h2>Chat History</h2>
+        <div id="history-list"></div>
+      </aside>
+
+    </div>
+  </div>
+
+  <!-- History Modal -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-box">
+      <button id="modal-close">✕</button>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
