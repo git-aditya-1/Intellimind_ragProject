@@ -1,0 +1,10 @@
+[
+  {
+    "question": "What is SYNTHETIC company's revenue in 2023-24?",
+    "context": "SYNTHETIC company revenue was 100 units in 2023-24.",
+    "reference": "Revenue was 100 units.",
+    "example_answer": "Revenue was 100 units.",
+    "expected_sources": ["SYNTHETIC_2023-24:1:0"],
+    "retrieved": ["SYNTHETIC_2023-24:1:0"]
+  }
+]

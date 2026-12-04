@@ -34,6 +34,8 @@ CHUNK_OVERLAP = 200
 
 # ---- Retrieval ----
 CHUNKS_PER_SUBSIDIARY = 5
+TOP_K = int(os.environ.get('TOP_K', '12'))
+MIN_SIMILARITY = float(os.environ.get('MIN_SIMILARITY', '0.3'))
 
 # ---- Response ----
 MAX_RESPONSE_TOKENS = 2048

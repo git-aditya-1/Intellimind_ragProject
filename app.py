@@ -7,6 +7,10 @@ PDF% is calculated server-side after streaming completes.
 
 import os
 import json
+import secrets
+import threading
+import pipeline
+from guardrails import validate_citations
 from datetime import datetime
 from flask import (
     Flask, request, jsonify,
@@ -18,7 +22,8 @@ import config
 import rag
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "cil-intellimine-secret")
+app.secret_key = os.environ.get('FLASK_SECRET_KEY') or secrets.token_hex(32)
+history_lock = threading.RLock()
 
 
 # --------------------------------------------------------- history helpers --
@@ -70,17 +75,30 @@ def api_chat_stream():
     if not question:
         return jsonify({"error": "Question cannot be empty."}), 400
 
-    all_keys = rag.get_all_processed_keys()
+    all_keys = config.get_ingested_keys()
     if not all_keys:
         return jsonify({
             "error": "No data ingested yet. Run: python ingest.py"
         }), 400
 
-    conv_history = session.get("conv_history", [])
+    if 'conversation_id' not in session:
+        session['conversation_id'] = secrets.token_hex(16)
+    conversation_id = session['conversation_id']
+    with history_lock:
+        previous = [item for item in load_history() if item.get('conversation_id') == conversation_id][-10:]
+    conv_history = [message for item in previous for message in
+                    ({'role': 'user', 'content': item['question']},
+                     {'role': 'assistant', 'content': item['answer']})]
 
     try:
-        system_prompt, user_prompt, sources, question_type, retrieved = \
-            rag.retrieve_and_build(question, year_filter=year_filter)
+        retrieval_question = question
+        if previous and len(question.split()) < 12:
+            retrieval_question = previous[-1]['question'] + '\nFollow-up: ' + question
+        system_prompt, user_prompt, sources = pipeline.prepare(
+            retrieval_question, year_filter=year_filter, company=data.get('company'))
+        question_type = rag.classify_question(question)
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -101,30 +119,31 @@ def api_chat_stream():
         answer_text = "".join(full_answer_store)
 
         # Calculate PDF% server-side
-        pdf_pct, model_pct = rag.calculate_pdf_percentage(
-            answer_text, retrieved, question_type
-        )
+        citation_check = validate_citations(answer_text, sources)
+        if citation_check['invalid'] or citation_check['missing']:
+            warning = '\n\nCitation check: this response has missing or invalid citation IDs. Verify claims against the listed evidence.'
+            answer_text += warning
+            yield warning
 
         # Update session
         conv_history.append({"role": "user",      "content": question})
         conv_history.append({"role": "assistant", "content": answer_text})
-        session["conv_history"] = conv_history[-20:]
 
         # Save to history
-        history = load_history()
-        history.append({
+        entry = {
+            'conversation_id': conversation_id,
             "timestamp":     datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "question":      question,
             "answer":        answer_text,
             "question_type": question_type,
-            "pdf_pct":       pdf_pct,
-            "model_pct":     model_pct,
             "sources":       [{"code": s["code"], "label": s["label"]} for s in sources],
-        })
-        save_history(history)
+        }
+        with history_lock:
+            history = load_history()
+            history.append(entry)
+            save_history(history)
 
         # Send PDF% as a final special token the frontend reads
-        yield f"\n\n__PDF_PCT__{pdf_pct}__{model_pct}__END_PCT__"
 
     return Response(
         stream_with_context(generate()),
@@ -137,4 +156,4 @@ def api_chat_stream():
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=5000, use_reloader=False)
+    app.run(debug=False, host='127.0.0.1', port=5000, use_reloader=False)

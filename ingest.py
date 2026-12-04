@@ -15,6 +15,8 @@ import os
 import sys
 import json
 import time
+import hashlib
+import tempfile
 import requests
 import pdfplumber
 from tqdm import tqdm
@@ -81,6 +83,8 @@ def extract_text_from_pdf(pdf_path: str, year: str, source: str) -> str:
 
 def chunk_text(text: str, chunk_size: int, overlap: int):
     """Sliding-window character chunker."""
+    if not 0 <= overlap < chunk_size:
+        raise ValueError('Chunk overlap must be nonnegative and smaller than chunk size.')
     chunks = []
     start  = 0
     length = len(text)
@@ -125,15 +129,34 @@ def process_one(year: str, source: str, pdf_path: str):
     print(f"  PDF: {pdf_path}")
     print("  Extracting text and tables...")
 
-    full_text = extract_text_from_pdf(pdf_path, year, source)
+    with open(pdf_path, 'rb') as handle:
+        digest = hashlib.sha256(handle.read()).hexdigest()
+    signature = f'{digest}:{config.EMBED_MODEL}:{config.CHUNK_SIZE}:{config.CHUNK_OVERLAP}:v2'
+    if os.path.exists(out_path):
+        with open(out_path, encoding='utf-8') as handle:
+            previous = json.load(handle)
+        if previous and all(r.get('signature') == signature for r in previous):
+            print('  Unchanged document and settings; using cached embeddings.')
+            return
+    pages = []
+    with pdfplumber.open(pdf_path) as pdf:
+        for number, page in enumerate(pdf.pages, 1):
+            text = page.extract_text() or ''
+            tables = '\n'.join(table_to_text(t) for t in page.extract_tables())
+            content = (text + '\n' + tables).strip()
+            if content:
+                pages.append((number, content))
+    if not pages:
+        raise ValueError('No extractable text or tables. Scanned PDFs require OCR.')
 
     print("  Chunking...")
-    chunks = chunk_text(full_text, config.CHUNK_SIZE, config.CHUNK_OVERLAP)
+    chunks = [(page, chunk) for page, text in pages
+              for chunk in chunk_text(text, config.CHUNK_SIZE, config.CHUNK_OVERLAP)]
     print(f"  {len(chunks)} chunks.")
 
     print("  Embedding (may take a while)...")
     records = []
-    for chunk in tqdm(chunks, desc=f"  {source} {year}"):
+    for index, (page, chunk) in enumerate(tqdm(chunks, desc=f"  {source} {year}")):
         embedding = get_embedding(chunk)
         records.append({
             "text":      chunk,
@@ -141,11 +164,17 @@ def process_one(year: str, source: str, pdf_path: str):
             "source":    source,
             "year":      year,
             "file_key":  file_key,
+            'page': page,
+            'document': os.path.basename(pdf_path),
+            'chunk_id': f'{file_key}:{page}:{index}',
+            'signature': signature,
         })
 
     os.makedirs(config.PROCESSED_DIR, exist_ok=True)
-    with open(out_path, "w", encoding="utf-8") as f:
+    with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=config.PROCESSED_DIR, delete=False, suffix='.tmp') as f:
         json.dump(records, f)
+        temporary = f.name
+    os.replace(temporary, out_path)
     print(f"  Saved -> {out_path}")
 
 

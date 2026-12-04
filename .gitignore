@@ -1,5 +1,7 @@
 # Python
 __pycache__/
+evaluation/report.json
+*.tmp
 *.py[cod]
 .venv/
 venv/
