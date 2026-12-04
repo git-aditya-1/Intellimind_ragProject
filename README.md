@@ -375,9 +375,6 @@ claim-level citation verification, and production concurrency remain future work
 
 Document text, embeddings, model requests, and chat history stay on the machine when Ollama is hosted locally. The application sends prompts to the URL configured by `OLLAMA_HOST`; using a remote URL changes that privacy boundary. Report PDFs may have copyright or distribution restrictions, so they are not included in this repository.
 
-## Screenshots
-
-No application screenshots are currently included in the repository.
 
 ## Planned improvements
 
